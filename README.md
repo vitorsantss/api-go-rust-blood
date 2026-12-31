@@ -1,6 +1,6 @@
-# API em Go, Rust e Blood
+# API em Go, Rust, Blood e Haskell
 
-A mesma API de usuários, com a mesma arquitetura em camadas e SQLite, escrita em três linguagens para comparar como cada uma organiza dependências, erros e contratos.
+A mesma API de usuários, com a mesma arquitetura em camadas e SQLite, escrita em linguagens imperativas (Go, Rust e Blood) e declarativas (Haskell) para comparar como cada uma organiza dependências, erros e contratos.
 
 > A [Blood](https://github.com/anomalyco/blood) está em pré-alpha. Este repositório é material de estudo, não de produção.
 
@@ -32,6 +32,7 @@ python3 contract/run.py go rust  # só algumas
 | `go-api` | `go run ./cmd/api` | 8081 | Go 1.27 e um compilador C |
 | `rust-api` | `cargo run` | 8082 | Rust 1.100 |
 | `blood-api` | `blood run` | 8083 | Blood 0.0.28 e Clang 16+ |
+| `haskell-api` | `cabal run` | 8086 | GHC 9.4 e Cabal 3.8 |
 
 Versões usadas nos testes. Outras podem funcionar. As variáveis `PORT` e `DATABASE_PATH` trocam a porta e o arquivo do banco.
 
@@ -40,27 +41,28 @@ curl -X POST localhost:8081/users -H 'content-type: application/json' -d '{"name
 curl localhost:8081/users/1
 ```
 
-Testes de cada projeto: `go test ./...`, `cargo test` e `blood test`, cada um na sua pasta.
+Testes de cada projeto: `go test ./...`, `cargo test`, `blood test` e `cabal test`, cada um na sua pasta.
 
 ## Onde ler primeiro
 
-A regra de negócio é a mesma nos três arquivos:
+A regra de negócio é a mesma em todos estes arquivos:
 
 1. `go-api/internal/user/service.go`
 2. `rust-api/src/service.rs`
 3. `blood-api/users.blood`
+4. `haskell-api/src/User.hs`
 
 O desenho da arquitetura está em `docs/arquitetura-go-rust-blood.excalidraw`. Abra em [excalidraw.com](https://excalidraw.com).
 
 ## O que muda entre elas
 
-| | Go | Rust | Blood |
-|---|---|---|---|
-| Linhas, sem testes | 235 | 226 | 114 |
-| Contrato | interface implícita | trait com `impl` explícito | `service` com `layer` |
-| Erro | valor de retorno | `Result` com `?` | `fails` na assinatura |
+| | Go | Rust | Blood | Haskell |
+|---|---|---|---|---|
+| Linhas, sem testes | 235 | 226 | 114 | 169 |
+| Contrato | interface implícita | trait com `impl` explícito | `service` com `layer` | registro de funções |
+| Erro | valor de retorno | `Result` com `?` | `fails` na assinatura | `Either` |
 
-Antes do contrato, cada uma seguia o padrão do próprio framework. Estas eram as respostas para a mesma entrada:
+Antes do contrato, cada uma das três primeiras seguia o padrão do próprio framework. Estas eram as respostas para a mesma entrada:
 
 | | Go | Rust | Blood |
 |---|---|---|---|
