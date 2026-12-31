@@ -1,0 +1,36 @@
+namespace api
+
+@derive(std.Json, sql.Row, Eq, Show)
+pub struct User { pub id: i64, pub name: str }
+
+@derive(Show)
+pub struct RepoError { pub cause: str }
+
+impl http.Status for RepoError {
+    fn status(_e: Self) -> u16 { 500 }
+}
+
+pub service UserRepo {
+    fn find(id: i64) -> Option<User> fails { RepoError }
+    fn create(name: str) -> User fails { RepoError }
+    fn delete(id: i64) -> bool fails { RepoError }
+}
+
+layer UserRepo.Sqlite: UserRepo needs { sql.Db } {
+    fn find(id: i64) -> Option<User> fails { RepoError } {
+        sql"SELECT id, name FROM users WHERE id = $id".query_opt<User>() catch { e => fail RepoError { cause: "$e" } }
+    }
+
+    fn create(name: str) -> User fails { RepoError } {
+        sql"INSERT INTO users(name) VALUES($name) RETURNING id, name".returning_one<User>() catch { e => fail RepoError { cause: "$e" } }
+    }
+
+    fn delete(id: i64) -> bool fails { RepoError } {
+        let removed = sql"DELETE FROM users WHERE id = $id".exec() catch { e => fail RepoError { cause: "$e" } }
+        removed > 0
+    }
+}
+
+pub fn migrate() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?
+}

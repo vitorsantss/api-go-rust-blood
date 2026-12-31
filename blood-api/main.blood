@@ -1,0 +1,8 @@
+namespace api
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error } {
+    provide { std.sys.Host, sql.sqlite.Open("users.db", .{}), UserRepo.Sqlite, Users.Live, Users.Http.App } {
+        migrate()?
+        http.serve(8083)?
+    }
+}

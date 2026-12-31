@@ -1,0 +1,109 @@
+namespace suite
+
+priv fn lcg(x: u64) -> u64 { (x * 1103515245 + 12345) % 2147483648 }
+
+pub fn mandel(n: u64) -> u64 {
+    let inside: u64 = 0
+    let size = n.to_f64()
+    for py in 0..n {
+        let ci = 2.0 * py.to_f64() / size - 1.0
+        for px in 0..n {
+            let cr = 3.0 * px.to_f64() / size - 2.0
+            let zr: f64 = 0.0
+            let zi: f64 = 0.0
+            let i: u64 = 0
+            while i < 100 && zr * zr + zi * zi <= 4.0 {
+                let next = zr * zr - zi * zi + cr
+                zi = 2.0 * zr * zi + ci
+                zr = next
+                i += 1
+            }
+            if i == 100 {
+                inside += 1
+            }
+        }
+    }
+    inside
+}
+
+pub fn sieve(n: u64) -> u64 {
+    let composite: Vec<bool> = Vec.filled(n + 1, false)
+    let count: u64 = 0
+    for i in 2..=n {
+        if !composite[i] {
+            count += 1
+            let j = i * i
+            while j <= n {
+                composite[j] = true
+                j += i
+            }
+        }
+    }
+    count
+}
+
+pub fn hashmap(n: u64) -> u64 {
+    let counts: Map<u64, u64> = Map.new()
+    let x: u64 = 42
+    for _ in 0..n {
+        x = lcg(x)
+        let _ = counts.update_or_insert(x % 1000003, { => 1 }, { c => c += 1 })
+    }
+    let most: u64 = 0
+    counts.for_each { _, c => most = std.num.max(most, c) }
+    counts.len() * 1000 + most
+}
+
+pub fn sort(n: u64) -> u64 {
+    let v: Vec<u64> = []
+    let x: u64 = 42
+    for _ in 0..n {
+        x = lcg(x)
+        v.push(x)
+    }
+    v.sort()
+    let acc: u64 = 0
+    let i: u64 = 0
+    while i < n {
+        acc = (acc * 31 + v[i]) % 1000000007
+        i += 1000
+    }
+    acc
+}
+
+pub fn sort_special(n: u64) -> u64 {
+    let v: Vec<u64> = []
+    let x: u64 = 42
+    for _ in 0..n {
+        x = lcg(x)
+        v.push(x)
+    }
+    let items = v.items.slice_mut(0, n)
+    items.sort_u64()
+    let acc: u64 = 0
+    let i: u64 = 0
+    while i < n {
+        acc = (acc * 31 + v[i]) % 1000000007
+        i += 1000
+    }
+    acc
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() > 0 {
+        let result = match args[0] {
+            "mandel" => mandel(1000),
+            "sieve" => sieve(20000000),
+            "map" => hashmap(5000000),
+            "sort" => sort(3000000),
+            "sortu" => sort_special(3000000),
+            _ => 0,
+        }
+        std.sys.Stdio.write_out("$result\n")?
+    }
+}
+
+test "sieve counts primes" {
+    assert sieve(100) == 25
+}

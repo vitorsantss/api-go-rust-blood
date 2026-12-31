@@ -1,0 +1,13 @@
+namespace api
+
+test "cria, busca e apaga pela rota" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory, UserRepo.Sqlite, Users.Live, Users.Http.App, http.Call.Loopback } {
+        migrate()?
+        let client = Users.Http.Client { base: "http://local" }
+        let ada = client.create(NewUser { name: "Ada" })?
+        assert client.get(ada.id)? == ada
+        client.delete(ada.id)?
+        assert http.call(.Get, "/users/${ada.id}").status == 404
+        assert http.call(.Get, "/users/abc").status == 404
+    }
+}

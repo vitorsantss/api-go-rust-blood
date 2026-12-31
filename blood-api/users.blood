@@ -1,0 +1,33 @@
+namespace api
+
+@derive(std.Json)
+pub struct NewUser { pub name: str }
+
+@derive(http.Api)
+pub service Users {
+    @http.get(path: "/users/{id}")
+    fn get(id: i64) -> User fails { std.NotFound, RepoError }
+
+    @http.post(path: "/users", status: 201)
+    @http.body(input)
+    fn create(input: NewUser) -> User fails { std.Malformed, RepoError }
+
+    @http.delete(path: "/users/{id}", status: 204)
+    fn delete(id: i64) -> () fails { std.NotFound, RepoError }
+}
+
+layer Users.Live: Users needs { UserRepo } {
+    fn get(id: i64) -> User fails { std.NotFound, RepoError } {
+        UserRepo.find(id)? ?? fail std.NotFound {}
+    }
+
+    fn create(input: NewUser) -> User fails { std.Malformed, RepoError } {
+        let name = input.name.trim()
+        if name.is_empty() { fail std.Malformed { at: 0 } }
+        UserRepo.create(name)?
+    }
+
+    fn delete(id: i64) -> () fails { std.NotFound, RepoError } {
+        if !UserRepo.delete(id)? { fail std.NotFound {} }
+    }
+}
