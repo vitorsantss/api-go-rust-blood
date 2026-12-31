@@ -11,6 +11,10 @@ APIS = {
     "go": (["go", "build", "-o", "api", "./cmd/api"], "api"),
     "rust": (["cargo", "build", "--release"], "target/release/api"),
     "blood": (["blood", "build", "--release", "-o", "api"], "api"),
+    "haskell": (
+        ["cabal", "install", "exe:api", "--installdir=.", "--install-method=copy", "--overwrite-policy=always"],
+        "api",
+    ),
 }
 
 
