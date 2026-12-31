@@ -4,13 +4,26 @@ A mesma API de usuários, com a mesma arquitetura em camadas e SQLite, escrita e
 
 > A [Blood](https://github.com/anomalyco/blood) está em pré-alpha. Este repositório é material de estudo, não de produção.
 
-## Rotas
+## Contrato
+
+Cada linguagem resolve a API do seu jeito. O que é igual em todas é o que se vê de fora:
 
 | Método | Rota | Sucesso | Erro |
 |---|---|---|---|
-| `POST` | `/users` | 201 | 400 se o nome for vazio |
-| `GET` | `/users/{id}` | 200 | 404 se não existir |
-| `DELETE` | `/users/{id}` | 204 | 404 se não existir |
+| `POST` | `/users` | 201 com o usuário | 400 se o corpo ou o nome for inválido |
+| `GET` | `/users/{id}` | 200 com o usuário | 400 se o id for inválido, 404 se não existir |
+| `DELETE` | `/users/{id}` | 204 sem corpo | 400 se o id for inválido, 404 se não existir |
+
+- Usuário: `{"id": 1, "name": "Ada"}`. O nome é gravado sem espaços nas pontas.
+- Erro: `{"error": "mensagem"}`. O texto da mensagem pode variar entre as linguagens.
+- SQLite: mesma tabela, `journal_mode=WAL`, `synchronous=NORMAL` e `busy_timeout` de 5 segundos.
+
+`contract/` tem uma suíte única de testes HTTP. Este comando compila cada API, sobe com um banco temporário e roda os mesmos testes:
+
+```sh
+python3 contract/run.py          # todas
+python3 contract/run.py go rust  # só algumas
+```
 
 ## Como rodar
 
@@ -20,14 +33,14 @@ A mesma API de usuários, com a mesma arquitetura em camadas e SQLite, escrita e
 | `rust-api` | `cargo run` | 8082 | Rust 1.100 |
 | `blood-api` | `blood run` | 8083 | Blood 0.0.28 e Clang 16+ |
 
-Versões usadas nos testes. Outras podem funcionar.
+Versões usadas nos testes. Outras podem funcionar. As variáveis `PORT` e `DATABASE_PATH` trocam a porta e o arquivo do banco.
 
 ```sh
 curl -X POST localhost:8081/users -H 'content-type: application/json' -d '{"name":"Ada"}'
 curl localhost:8081/users/1
 ```
 
-Testes: `go test ./...`, `cargo test` e `blood test`, cada um na sua pasta.
+Testes de cada projeto: `go test ./...`, `cargo test` e `blood test`, cada um na sua pasta.
 
 ## Onde ler primeiro
 
@@ -43,12 +56,18 @@ O desenho da arquitetura está em `docs/arquitetura-go-rust-blood.excalidraw`. A
 
 | | Go | Rust | Blood |
 |---|---|---|---|
-| Linhas, sem testes | 224 | 171 | 77 |
+| Linhas, sem testes | 235 | 226 | 114 |
 | Contrato | interface implícita | trait com `impl` explícito | `service` com `layer` |
 | Erro | valor de retorno | `Result` com `?` | `fails` na assinatura |
+
+Antes do contrato, cada uma seguia o padrão do próprio framework. Estas eram as respostas para a mesma entrada:
+
+| | Go | Rust | Blood |
+|---|---|---|---|
 | JSON inválido | 422 | 400 | 422 |
 | Campo `name` ausente | 400 | 422 | 422 |
 | `/users/abc` | 400 | 400 | 404 |
+| Linhas, sem testes | 224 | 171 | 77 |
 
 ## Permissões da Blood
 

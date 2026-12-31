@@ -2,18 +2,50 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{
+        Path, State,
+        rejection::{JsonRejection, PathRejection},
+    },
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::service::{User, UserError, UserRepo, UserService};
 
 #[derive(Deserialize)]
 struct NewUser {
     name: String,
+}
+
+#[derive(Serialize)]
+struct ErrorBody {
+    error: &'static str,
+}
+
+enum ApiError {
+    InvalidBody,
+    InvalidId,
+    User(UserError),
+}
+
+impl From<JsonRejection> for ApiError {
+    fn from(_: JsonRejection) -> Self {
+        Self::InvalidBody
+    }
+}
+
+impl From<PathRejection> for ApiError {
+    fn from(_: PathRejection) -> Self {
+        Self::InvalidId
+    }
+}
+
+impl From<UserError> for ApiError {
+    fn from(error: UserError) -> Self {
+        Self::User(error)
+    }
 }
 
 type AppState<R> = State<Arc<UserService<R>>>;
@@ -25,33 +57,45 @@ pub fn router<R: UserRepo>(service: UserService<R>) -> Router {
         .with_state(Arc::new(service))
 }
 
-async fn find<R: UserRepo>(State(service): AppState<R>, Path(id): Path<i64>) -> Result<Json<User>, UserError> {
-    service.get(id).await.map(Json)
+async fn find<R: UserRepo>(
+    State(service): AppState<R>,
+    id: Result<Path<i64>, PathRejection>,
+) -> Result<Json<User>, ApiError> {
+    let Path(id) = id?;
+    Ok(Json(service.get(id).await?))
 }
 
 async fn create<R: UserRepo>(
     State(service): AppState<R>,
-    Json(input): Json<NewUser>,
-) -> Result<(StatusCode, Json<User>), UserError> {
+    input: Result<Json<NewUser>, JsonRejection>,
+) -> Result<(StatusCode, Json<User>), ApiError> {
+    let Json(input) = input?;
     let user = service.create(&input.name).await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
 
-async fn delete<R: UserRepo>(State(service): AppState<R>, Path(id): Path<i64>) -> Result<StatusCode, UserError> {
+async fn delete<R: UserRepo>(
+    State(service): AppState<R>,
+    id: Result<Path<i64>, PathRejection>,
+) -> Result<StatusCode, ApiError> {
+    let Path(id) = id?;
     service.delete(id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-impl IntoResponse for UserError {
+impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        match self {
-            Self::NotFound => (StatusCode::NOT_FOUND, "user not found").into_response(),
-            Self::InvalidName => (StatusCode::BAD_REQUEST, "name is required").into_response(),
-            Self::Database(error) => {
+        let (status, error) = match self {
+            Self::InvalidBody => (StatusCode::BAD_REQUEST, "invalid body"),
+            Self::InvalidId => (StatusCode::BAD_REQUEST, "invalid id"),
+            Self::User(UserError::NotFound) => (StatusCode::NOT_FOUND, "user not found"),
+            Self::User(UserError::InvalidName) => (StatusCode::BAD_REQUEST, "name is required"),
+            Self::User(UserError::Database(error)) => {
                 eprintln!("request failed: {error}");
-                (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response()
+                (StatusCode::INTERNAL_SERVER_ERROR, "internal error")
             }
-        }
+        };
+        (status, Json(ErrorBody { error })).into_response()
     }
 }
 
