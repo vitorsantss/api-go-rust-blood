@@ -1,0 +1,33 @@
+namespace api
+
+@derive(std.Json)
+priv struct ErrorBody { error: str }
+
+priv fn error_response(status: u16, error: str) -> http.Response {
+    http.Response.json(status, ErrorBody { error: error.clone() })
+}
+
+priv fn is_id(text: str) -> bool {
+    let id: Option<i64> = try std.num.parse_i64(text)
+    id.is_some()
+}
+
+layer JsonErrors: http.App needs { http.App } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        http.App.routes(mut b)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if req.param(0) is .Some(id) && !is_id(id) {
+            return error_response(400, "invalid id")
+        }
+        let response = http.App.handle(mut req)
+        match response.status {
+            400 => error_response(400, "name is required"),
+            404 => error_response(404, "not found"),
+            422 => error_response(400, "invalid body"),
+            500 => error_response(500, "internal error"),
+            _ => response,
+        }
+    }
+}

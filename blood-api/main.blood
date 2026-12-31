@@ -1,8 +1,12 @@
 namespace api
 
-pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error } {
-    provide { std.sys.Host, sql.sqlite.Open("users.db", .{}), UserRepo.Sqlite, Users.Live, Users.Http.App } {
-        migrate()?
-        http.serve(8083)?
+pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let port = std.num.parse_u64(std.sys.Env.var("PORT") ?? "8083")?
+        let path = std.sys.Env.var("DATABASE_PATH") ?? "users.db"
+        provide { sql.sqlite.Open(path, .{}), UserRepo.Sqlite, Users.Live, Users.Http.App, JsonErrors } {
+            migrate()?
+            http.serve(port.to_u16())?
+        }
     }
 }

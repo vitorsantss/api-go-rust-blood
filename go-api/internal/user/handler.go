@@ -3,10 +3,17 @@ package user
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
 )
+
+const maxBodyBytes = 1 << 20
+
+type errorBody struct {
+	Error string `json:"error"`
+}
 
 type Handler struct{ service *Service }
 
@@ -37,8 +44,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Name string `json:"name"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&input); err != nil {
-		http.Error(w, "invalid json", http.StatusUnprocessableEntity)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil || json.Unmarshal(body, &input) != nil {
+		writeJSON(w, http.StatusBadRequest, errorBody{"invalid body"})
 		return
 	}
 	u, err := h.service.Create(r.Context(), input.Name)
@@ -64,7 +72,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		http.Error(w, "invalid id", http.StatusBadRequest)
+		writeJSON(w, http.StatusBadRequest, errorBody{"invalid id"})
 		return 0, false
 	}
 	return id, true
@@ -73,12 +81,12 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
-		http.Error(w, err.Error(), http.StatusNotFound)
+		writeJSON(w, http.StatusNotFound, errorBody{err.Error()})
 	case errors.Is(err, ErrInvalidName):
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeJSON(w, http.StatusBadRequest, errorBody{err.Error()})
 	default:
 		slog.Error("request failed", "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeJSON(w, http.StatusInternalServerError, errorBody{"internal error"})
 	}
 }
 
